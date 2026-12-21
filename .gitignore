@@ -19,3 +19,8 @@ Desktop.ini
 *.log
 .env
 .env.local
+
+# Library build
+node_modules/
+dist/
+package-lock.json
