@@ -98,7 +98,7 @@ Type anything to watch it read and react, or chain natural commands right in the
 Just clone or download and open `index.html` in any modern browser. That's it.
 
 ```bash
-git clone https://github.com/<your-username>/grok-bot-interactive.git
+git clone https://github.com/GeorgeX99/grok-bot-interactive.git
 cd grok-bot-interactive
 open index.html
 ```
@@ -109,6 +109,78 @@ Because everything lives in a single zero-dependency `index.html`:
 2. Go to **Settings -> Pages**.
 3. Set Source to **Deploy from a branch** -> `main` -> `/ (root)` and hit **Save**.
 4. Live in ~30 seconds.
+
+---
+
+## Use it in your app
+
+The standalone `index.html` demo stays untouched for GitHub Pages. The same mascot engine is also available as a zero-dependency TypeScript library, a `<grok-bot>` Web Component, and a `<GrokBot />` React component.
+
+```bash
+npm install
+npm run build
+```
+
+### React / TypeScript
+
+```tsx
+import { useRef } from 'react';
+import { GrokBot, type GrokBotHandle } from 'grok-bot-interactive/react';
+
+export function Demo() {
+  const bot = useRef<GrokBotHandle>(null);
+
+  return (
+    <>
+      <GrokBot ref={bot} shape="cloud" color="blue" size={240} theme="light" />
+      <button type="button" onClick={() => bot.current?.laugh()}>Laugh</button>
+    </>
+  );
+}
+```
+
+### Web Component
+
+```html
+<script type="module">
+  import 'grok-bot-interactive/web-component';
+</script>
+
+<grok-bot shape="sparkle" color="purple" size="220" theme="dark"></grok-bot>
+
+<script type="module">
+  const bot = document.querySelector('grok-bot');
+  bot?.addEventListener('laugh', () => console.log('laugh'));
+  bot?.laugh();
+</script>
+```
+
+### Vanilla TypeScript / JS
+
+```ts
+import { createGrokBot } from 'grok-bot-interactive';
+
+const bot = createGrokBot(document.getElementById('bot')!, {
+  shape: 'circle',
+  color: '#1084FE',
+  size: 240,
+});
+
+bot.lookAt(0.4, -0.2);
+bot.spin();
+```
+
+## Repo Structure
+
+```text
+index.html              Standalone GitHub Pages demo (no build step)
+src/engine.ts           Interactive mascot engine
+src/web-component.ts    <grok-bot> custom element
+src/react.tsx           <GrokBot /> React wrapper
+src/types.ts            Shared shapes, colors, states, and controller types
+src/index.ts            Public library exports
+assets/                 README GIFs
+```
 
 ---
 
