@@ -1,0 +1,2439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Grok Bot — Interactive Logo</title>
+<style>
+  :root {
+    --bg: #f6f6f4;
+    --surface: #ffffff;
+    --surface-hover: #f0f0ed;
+    --border: rgba(17, 17, 17, 0.08);
+    --border-focus: rgba(17, 17, 17, 0.24);
+    --text: #111111;
+    --text-muted: #71716e;
+    --pill-active-bg: #111111;
+    --pill-active-text: #ffffff;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.035);
+    --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.05);
+  }
+
+  [data-theme="dark"] {
+    --bg: #0c0c0e;
+    --surface: #16161a;
+    --surface-hover: #202026;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-focus: rgba(255, 255, 255, 0.26);
+    --text: #f4f4f5;
+    --text-muted: #8e8e93;
+    --pill-active-bg: #f4f4f5;
+    --pill-active-text: #0c0c0e;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.22s ease, color 0.22s ease;
+    overscroll-behavior: none;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 16px 32px;
+    gap: 14px;
+  }
+
+  .topbar {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text-muted);
+  }
+
+  .brand-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text);
+    opacity: 0.75;
+  }
+
+  .theme-toggle {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: var(--shadow-sm);
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+
+  .theme-toggle:hover { background: var(--surface-hover); }
+  .theme-toggle:active { transform: scale(0.96); }
+
+  .stage {
+    position: relative;
+    width: min(300px, 74vw);
+    height: min(300px, 74vw);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+  }
+
+  #mascot-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: hidden;
+  }
+
+  /* Sleek Interactive Input Bar & Reply Pill */
+  .chat-wrap {
+    width: 100%;
+    max-width: 460px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .reply-slot {
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .reply-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+
+  .reply-pill.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .chat-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 6px 5px 18px;
+    box-shadow: var(--shadow-md);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.22s ease;
+  }
+
+  .chat-bar:focus-within {
+    border-color: var(--border-focus);
+  }
+
+  #prompt-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 450;
+    line-height: 1.4;
+    padding: 6px 0;
+  }
+
+  #prompt-input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.78;
+  }
+
+  .send-btn {
+    appearance: none;
+    border: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--surface-hover);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  }
+
+  .send-btn.ready {
+    background: var(--pill-active-bg);
+    color: var(--pill-active-text);
+  }
+
+  .send-btn:active {
+    transform: scale(0.92);
+  }
+
+  .send-btn svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+  }
+
+  .controls {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    margin-top: 4px;
+  }
+
+  .control-group {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .group-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-muted);
+  }
+
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .pill {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 5.5px 12.5px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease, border-color 0.14s ease;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .pill:hover { background: var(--surface-hover); }
+  .pill:active { transform: scale(0.95); }
+
+  .pill.active {
+    background: var(--pill-active-bg);
+    color: var(--pill-active-text);
+    border-color: transparent;
+  }
+
+  .pill-sm {
+    padding: 4.5px 10px;
+    font-size: 11.5px;
+  }
+
+  .swatch-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px 0;
+  }
+
+  .swatch {
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    appearance: none;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+  }
+
+  .swatch:hover { transform: scale(1.14); }
+  .swatch.active {
+    transform: scale(1.14);
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.75px var(--text);
+  }
+
+  .hint {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-align: center;
+    margin-top: 1px;
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Grok Bot</span>
+    </div>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle theme">
+      <span aria-hidden="true">◐</span>
+      <span id="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <main class="stage" id="stage" aria-label="Interactive Grok Bot mascot">
+    <!-- Strict safe viewBox [-1.60, 1.60]: worst-case orbit/z stays strictly inside -->
+    <svg id="mascot-svg" viewBox="-1.60 -1.60 3.20 3.20" shape-rendering="geometricPrecision" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grok Bot interactive logo">
+      <defs>
+        <clipPath id="body-clip">
+          <path id="body-clip-path" d="" />
+        </clipPath>
+      </defs>
+
+      <g id="layer-back-orbits" fill="none" stroke-linecap="round"></g>
+
+      <g id="layer-typing-dots">
+        <circle id="typing-dot-left" cx="-0.58" cy="0" r="0" />
+        <circle id="typing-dot-right" cx="0.58" cy="0" r="0" />
+      </g>
+
+      <g id="layer-alert-dot">
+        <circle id="alert-dot" cx="-0.02" cy="0.72" r="0" />
+      </g>
+
+      <g id="layer-body-group">
+        <path id="body-path" d="" />
+        <g id="layer-eyes" clip-path="url(#body-clip)">
+          <path id="eye-left" d="" />
+          <path id="eye-right" d="" />
+        </g>
+      </g>
+
+      <g id="layer-notify">
+        <circle id="notify-ring" cx="0.68" cy="-0.68" r="0" />
+        <circle id="notify-dot" cx="0.68" cy="-0.68" r="0" fill="#1E8BF0" />
+      </g>
+
+      <g id="layer-sleep-zs" opacity="0" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-weight="600" text-anchor="middle">
+        <text id="sleep-z-0" x="0.6" y="-0.6" font-size="0.20" opacity="0">z</text>
+        <text id="sleep-z-1" x="0.8" y="-0.8" font-size="0.24" opacity="0">z</text>
+        <text id="sleep-z-2" x="1.0" y="-1.0" font-size="0.27" opacity="0">z</text>
+      </g>
+
+      <g id="layer-front-orbits" fill="none" stroke-linecap="round"></g>
+    </svg>
+  </main>
+
+  <section class="chat-wrap" aria-label="Talk to Grok Bot">
+    <div class="reply-slot">
+      <div class="reply-pill" id="reply-pill" role="status" aria-live="polite"></div>
+    </div>
+    <form class="chat-bar" id="chat-form" autocomplete="off">
+      <input
+        id="prompt-input"
+        type="text"
+        placeholder='Type anything, or try "turn blue and spin"...'
+        aria-label="Message Grok Bot"
+        spellcheck="false"
+      />
+      <button class="send-btn" id="send-btn" type="submit" aria-label="Send message">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 15.5V4.5" />
+          <path d="M5.2 9.3L10 4.5l4.8 4.8" />
+        </svg>
+      </button>
+    </form>
+  </section>
+
+  <section class="controls">
+    <div class="control-group">
+      <span class="group-label">State</span>
+      <div class="pill-row" id="state-controls"></div>
+    </div>
+
+    <div class="control-group">
+      <span class="group-label">Actions</span>
+      <div class="pill-row" id="action-controls"></div>
+    </div>
+
+    <div class="control-group">
+      <span class="group-label">Shape</span>
+      <div class="pill-row" id="shape-controls"></div>
+    </div>
+
+    <div class="control-group">
+      <span class="group-label">Color</span>
+      <div class="swatch-row" id="color-controls"></div>
+    </div>
+
+    <div class="hint">Type to watch it read · Pet it gently · Tap rapidly to tickle</div>
+  </section>
+
+<script>
+(() => {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const N = 96;
+  const TAU = Math.PI * 2;
+  const DEG = Math.PI / 180;
+  const KAPPA = 0.55228475;
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const hypot = Math.hypot;
+
+  // ---------------------------------------------------------------------------
+  // 1. Exact 2D SDF Primitives & 13 Official Shapes (+ Egg for Work cycle)
+  // ---------------------------------------------------------------------------
+  function smin(a, b, k) {
+    const h = Math.max(k - Math.abs(a - b), 0) / k;
+    return Math.min(a, b) - h * h * k * 0.25;
+  }
+  function smax(a, b, k) {
+    return -smin(-a, -b, k);
+  }
+
+  const sdCircle = (cx, cy, r) => (x, y) => hypot(x - cx, y - cy) - r;
+
+  const rotateSDF = (f, deg) => {
+    const c = Math.cos(-deg * DEG), s = Math.sin(-deg * DEG);
+    return (x, y) => f(x * c - y * s, x * s + y * c);
+  };
+
+  const roundSDF = (f, r) => (x, y) => f(x, y) - r;
+
+  const sunion = (k, ...fs) => (x, y) => {
+    let d = fs[0](x, y);
+    for (let i = 1; i < fs.length; i++) d = smin(d, fs[i](x, y), k);
+    return d;
+  };
+
+  function polygonSDF(verts) {
+    const n = verts.length;
+    return (px, py) => {
+      let d = (px - verts[0][0]) ** 2 + (py - verts[0][1]) ** 2;
+      let sign = 1;
+      for (let i = 0, j = n - 1; i < n; j = i, i++) {
+        const ex = verts[j][0] - verts[i][0], ey = verts[j][1] - verts[i][1];
+        const wx = px - verts[i][0], wy = py - verts[i][1];
+        const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1);
+        const bx = wx - ex * t, by = wy - ey * t;
+        d = Math.min(d, bx * bx + by * by);
+        const c1 = py >= verts[i][1], c2 = py < verts[j][1], c3 = ex * wy > ey * wx;
+        if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) sign = -sign;
+      }
+      return sign * Math.sqrt(d);
+    };
+  }
+
+  function ngonSDF(sides, rotDeg, rounding, inner) {
+    const pts = [];
+    const steps = inner ? sides * 2 : sides;
+    for (let i = 0; i < steps; i++) {
+      const a = (rotDeg - 90) * DEG + (TAU * i) / steps;
+      const r = inner && (i & 1) ? inner : 1;
+      pts.push([Math.cos(a) * (r - rounding), Math.sin(a) * (r - rounding)]);
+    }
+    return roundSDF(polygonSDF(pts), rounding);
+  }
+
+  function segmentSDF(ax, ay, bx, by, r) {
+    const bax = bx - ax, bay = by - ay;
+    const l2 = bax * bax + bay * bay;
+    return (x, y) => {
+      const h = clamp(((x - ax) * bax + (y - ay) * bay) / l2, 0, 1);
+      return hypot(x - ax - bax * h, y - ay - bay * h) - r;
+    };
+  }
+
+  function unevenCapsuleSDF(r1, r2, h) {
+    const b = (r1 - r2) / h;
+    const a = Math.sqrt(1 - b * b);
+    return (x, y) => {
+      x = Math.abs(x);
+      y = -y;
+      const k = -b * x + a * y;
+      if (k < 0) return hypot(x, y) - r1;
+      if (k > a * h) return hypot(x, y - h) - r2;
+      return a * x + b * y - r1;
+    };
+  }
+
+  const PICKER_SHAPE_DEFS = [
+    { id: 'circle',   label: 'Circle',        sdf: sdCircle(0, 0, 1), eye: [0.0, 0.0, 1.0] },
+    {
+      id: 'cloud',
+      label: 'Cloud',
+      sdf: sunion(0.10,
+        sdCircle(-0.48, 0.12, 0.43), sdCircle(-0.08, -0.26, 0.50),
+        sdCircle(0.44, -0.08, 0.45), sdCircle(0.36, 0.34, 0.41),
+        sdCircle(-0.12, 0.36, 0.42), sdCircle(0, 0, 0.52)
+      ),
+      eye: [0.0, 0.0, 0.92],
+    },
+    { id: 'diamond',  label: 'Tilted Square', sdf: rotateSDF(ngonSDF(4, 45, 0.32), 14), eye: [0.0, 0.0, 0.95] },
+    { id: 'sparkle',  label: 'Sparkle',       sdf: ngonSDF(4, 0, 0.22, 0.54), eye: [0.0, 0.0, 0.72] },
+    {
+      id: 'clover',
+      label: 'Clover',
+      sdf: sunion(0.18,
+        sdCircle(0, -0.48, 0.47), sdCircle(0.48, 0, 0.47),
+        sdCircle(0, 0.48, 0.47), sdCircle(-0.48, 0, 0.47), sdCircle(0, 0, 0.50)
+      ),
+      eye: [0.0, 0.0, 0.86],
+    },
+    { id: 'pebble',   label: 'Pebble',        sdf: rotateSDF(unevenCapsuleSDF(0.66, 0.38, 0.48), -112), eye: [0.0, 0.0, 0.88] },
+    {
+      id: 'flower',
+      label: 'Flower',
+      sdf: sunion(0.06,
+        sdCircle(0, 0, 0.64),
+        ...Array.from({ length: 8 }, (_, i) =>
+          sdCircle(Math.cos(i * TAU / 8 + 0.2) * 0.62, Math.sin(i * TAU / 8 + 0.2) * 0.62, 0.33)
+        )
+      ),
+      eye: [0.0, 0.0, 0.90],
+    },
+    { id: 'squircle', label: 'Squircle',      sdf: ngonSDF(4, 45, 0.36), eye: [0.0, 0.0, 0.94] },
+    { id: 'drop',     label: 'Drop',          sdf: sunion(0.56, sdCircle(0, 0.16, 0.72), sdCircle(0, -0.66, 0.17)), eye: [0.0, 0.04, 0.88] },
+    { id: 'dome',     label: 'Dome',          sdf: (x, y) => smax(sdCircle(0, 0.24, 0.92)(x, y), y - 0.58, 0.14), eye: [0.0, 0.06, 0.86] },
+    { id: 'pill',     label: 'Pill',          sdf: segmentSDF(-0.36, 0, 0.36, 0, 0.56), eye: [0.0, 0.0, 0.88] },
+    { id: 'capsule',  label: 'Capsule',       sdf: rotateSDF(segmentSDF(0, -0.32, 0, 0.32, 0.56), -7), eye: [0.0, 0.0, 0.86] },
+    { id: 'triangle', label: 'Triangle',      sdf: rotateSDF(ngonSDF(3, 90, 0.30), -8), eye: [0.0, 0.04, 0.74] },
+    { id: 'pentagon', label: 'Pentagon',      sdf: rotateSDF(ngonSDF(5, 0, 0.26), -10), eye: [0.0, 0.0, 0.88] },
+    { id: 'hexagon',  label: 'Hexagon',       sdf: rotateSDF(ngonSDF(6, 0, 0.26), 8), eye: [0.0, 0.0, 0.94] },
+    { id: 'burst',    label: 'Burst',         sdf: ngonSDF(8, 0, 0.14, 0.75), eye: [0.0, 0.0, 0.88] },
+  ];
+
+  const EXTRA_SHAPE_DEFS = [
+    { id: 'egg', label: 'Egg', sdf: sunion(0.60, sdCircle(0, 0.14, 0.80), sdCircle(0, -0.30, 0.56)), eye: [0.0, -0.04, 0.92] },
+  ];
+
+  const ALERT_BAR_SDF = segmentSDF(0.08, -0.92, -0.01, 0.22, 0.20);
+
+  function buildShapeData(sdf, eyeMeta, normalizeArea = true) {
+    const pts = new Float32Array(N * 2);
+    for (let i = 0; i < N; i++) {
+      const a = -Math.PI * 0.5 + (TAU * i) / N;
+      const dx = Math.cos(a), dy = Math.sin(a);
+      let lo = 0, hi = 1.6;
+      while (hi < 4.0 && sdf(dx * hi, dy * hi) < 0) hi *= 1.5;
+      for (let k = 0; k < 18; k++) {
+        const m = 0.5 * (lo + hi);
+        if (sdf(dx * m, dy * m) < 0) lo = m;
+        else hi = m;
+      }
+      const r = 0.5 * (lo + hi);
+      pts[i * 2] = dx * r;
+      pts[i * 2 + 1] = dy * r;
+    }
+
+    if (normalizeArea) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let i = 0; i < N; i++) {
+        const x = pts[i * 2], y = pts[i * 2 + 1];
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+      const cx = 0.5 * (x0 + x1), cy = 0.5 * (y0 + y1);
+      for (let i = 0; i < N; i++) {
+        pts[i * 2] -= cx;
+        pts[i * 2 + 1] -= cy;
+      }
+
+      let area2 = 0, maxR = 0;
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N;
+        const xi = pts[i * 2], yi = pts[i * 2 + 1];
+        const xj = pts[j * 2], yj = pts[j * 2 + 1];
+        area2 += xi * yj - xj * yi;
+        const r = hypot(xi, yi);
+        if (r > maxR) maxR = r;
+      }
+      const area = Math.abs(area2) * 0.5;
+      const targetArea = Math.PI * 0.94 * 0.94;
+      let scale = Math.sqrt(targetArea / Math.max(0.01, area));
+      if (maxR * scale > 1.04) scale = 1.04 / maxR;
+      if (maxR * scale < 0.92) scale = 0.92 / maxR;
+
+      for (let i = 0; i < N; i++) {
+        pts[i * 2] *= scale;
+        pts[i * 2 + 1] *= scale;
+      }
+    }
+
+    const [ax, ay, es] = eyeMeta || [0.0, 0.0, 1.0];
+    let minInnerR = 1e9;
+    for (let i = 0; i < N; i++) {
+      const d = hypot(pts[i * 2] - ax, pts[i * 2 + 1] - ay);
+      if (d < minInnerR) minInnerR = d;
+    }
+
+    return { pts, ax, ay, es, minInnerR };
+  }
+
+  const SHAPES = {};
+  for (const def of [...PICKER_SHAPE_DEFS, ...EXTRA_SHAPE_DEFS]) {
+    SHAPES[def.id] = buildShapeData(def.sdf, def.eye, true);
+  }
+  const ALERT_DATA = buildShapeData(ALERT_BAR_SDF, [0, 0, 1], false);
+  const DOT_DATA = buildShapeData(sdCircle(0, 0, 1), [0, 0, 1], false);
+
+  // ---------------------------------------------------------------------------
+  // 2. Classic 12-Color Palette
+  // ---------------------------------------------------------------------------
+  const PALETTE = [
+    { id: 'black',     label: 'Black',     hex: '#111111' },
+    { id: 'blue',      label: 'Blue',      hex: '#1084FE' },
+    { id: 'purple',    label: 'Purple',    hex: '#9159FE' },
+    { id: 'red',       label: 'Red',       hex: '#FF263C' },
+    { id: 'tangerine', label: 'Tangerine', hex: '#FF6A00' },
+    { id: 'orange',    label: 'Orange',    hex: '#FF9800' },
+    { id: 'green',     label: 'Green',     hex: '#00C972' },
+    { id: 'teal',      label: 'Teal',      hex: '#00B5A6' },
+    { id: 'pink',      label: 'Pink',      hex: '#FF2F9A' },
+    { id: 'brown',     label: 'Brown',     hex: '#8E5B34' },
+    { id: 'gray',      label: 'Gray',      hex: '#7A7A7A' },
+    { id: 'white',     label: 'White',     hex: '#FFFFFF' },
+  ];
+
+  function hexLuminance(hex) {
+    const c = hex.replace('#', '');
+    const r = parseInt(c.slice(0, 2), 16) / 255;
+    const g = parseInt(c.slice(2, 4), 16) / 255;
+    const b = parseInt(c.slice(4, 6), 16) / 255;
+    const lin = (v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Near-Critically-Damped Spring Helper (Zero Allocations)
+  // ---------------------------------------------------------------------------
+  class Spring {
+    constructor(val, k, d) {
+      this.x = val;
+      this.t = val;
+      this.v = 0;
+      this.k = k;
+      this.d = d;
+    }
+    step(dt) {
+      const a = -this.k * (this.x - this.t) - this.d * this.v;
+      this.v += a * dt;
+      this.x += this.v * dt;
+    }
+    set(t) { this.t = t; }
+    snap(x) { this.x = this.t = x; this.v = 0; }
+    kick(v) { this.v += v; }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. App State & Pre-Allocated Buffers (Zero Per-Frame GC)
+  // ---------------------------------------------------------------------------
+  const STATES = [
+    { id: 'idle',     label: 'Idle' },
+    { id: 'wait',     label: 'Wait' },
+    { id: 'work',     label: 'Work' },
+    { id: 'response', label: 'Response' },
+    { id: 'alert',    label: 'Alert !' },
+    { id: 'notify',   label: 'Notify' },
+    { id: 'sleep',    label: 'Sleep' },
+  ];
+
+  const ACTIONS = [
+    { id: 'wink',   label: 'Wink' },
+    { id: 'bounce', label: 'Bounce' },
+    { id: 'spin',   label: '3D Spin' },
+  ];
+
+  const WORK_CYCLE = ['egg', 'hexagon', 'triangle', 'sparkle', 'circle'];
+  const LAUGH_LINES = [
+    'haha okay okay, that tickles!',
+    'hehe alright, alright!',
+    'haha stop, I am trying to focus',
+  ];
+
+  const curPts = Float32Array.from(SHAPES.circle.pts);
+  const velPts = new Float32Array(N * 2);
+  const tgtPts = Float32Array.from(SHAPES.circle.pts);
+
+  const ORBIT_SEGMENTS = 24;
+  const ORBIT_DEFS = [
+    { color: '#00C2FF', R: 1.21, speed:  3.1, phase: 0.2, tiltX:  0.46, tiltZ: -0.34, prec:  0.22, arc: 1.45, w: 0.068 },
+    { color: '#FF2F9A', R: 1.26, speed: -2.7, phase: 1.5, tiltX: -0.58, tiltZ:  0.42, prec: -0.18, arc: 1.35, w: 0.064 },
+    { color: '#FF8A00', R: 1.18, speed:  3.5, phase: 2.8, tiltX:  0.70, tiltZ:  0.20, prec:  0.26, arc: 1.25, w: 0.060 },
+    { color: '#1084FE', R: 1.28, speed: -3.0, phase: 4.1, tiltX: -0.34, tiltZ: -0.58, prec: -0.24, arc: 1.50, w: 0.066 },
+    { color: '#FFD000', R: 1.22, speed:  2.8, phase: 5.3, tiltX:  0.26, tiltZ:  0.72, prec:  0.20, arc: 1.30, w: 0.058 },
+  ];
+
+  const S = {
+    scale:   new Spring(1.0, 260, 27),
+    sx:      new Spring(1.0, 320, 28),
+    sy:      new Spring(1.0, 320, 28),
+    offY:    new Spring(0.0, 280, 26),
+    bodyX:   new Spring(0.0,  95, 16),
+    bodyY:   new Spring(0.0,  95, 16),
+    bodyRot: new Spring(0.0, 140, 19),
+
+    // Eye gaze springs (crisp human saccades, balanced centered rest)
+    lookX:   new Spring(0.0, 260, 28),
+    lookY:   new Spring(-0.04, 260, 28),
+
+    // Straight 0 deg symmetric pill eyes
+    eyeW:    new Spring(0.33, 280, 27),
+    eyeH:    new Spring(0.66, 280, 27),
+    eyeGap:  new Spring(0.55, 260, 26),
+    eyeRot:  new Spring(0,    240, 25),
+    eyeOp:   new Spring(1.0,  260, 26),
+    openL:   new Spring(1.0,  780, 44),
+    openR:   new Spring(1.0,  780, 44),
+    happy:   new Spring(0.0,  260, 26),
+    curious: new Spring(0.0,  220, 24),
+    sleep:   new Spring(0.0,  160, 22),
+    pet:     new Spring(0.0,  140, 20),
+
+    // Per-shape eye anchor & scale
+    eyeAX:   new Spring(SHAPES.circle.ax, 240, 26),
+    eyeAY:   new Spring(SHAPES.circle.ay, 240, 26),
+    eyeSc:   new Spring(SHAPES.circle.es, 240, 26),
+    safeR:   new Spring(SHAPES.circle.minInnerR, 240, 26),
+
+    // State accessory springs
+    typing:  new Spring(0.0, 240, 26),
+    alertD:  new Spring(0.0, 300, 24),
+    notify:  new Spring(0.0, 320, 24),
+    orbits:  new Spring(0.0, 120, 19),
+  };
+
+  const app = {
+    state: 'idle',
+    baseShape: 'circle',
+    activeShape: 'circle',
+    color: PALETTE[0],
+    theme: 'light',
+    time: 0,
+    rafId: 0,
+
+    // Cached stage & input rects (NEVER measured inside rAF or pointermove!)
+    rectCX: 0,
+    rectCY: 0,
+    rectR: 150,
+    inputLeft: 0,
+    inputRight: 0,
+    inputCY: 0,
+    inputPadLeft: 18,
+
+    // Pointer state
+    pointerActive: false,
+    pointerX: 0,
+    pointerY: 0,
+    lastPointerTime: -10,
+    pointerRefX: 0,
+    pointerRefY: 0,
+    manualLookHold: 0,
+
+    // Inertial head/body lag behind eye saccades (~80ms)
+    lagLookX: 0.0,
+    lagLookY: -0.04,
+    prevLookTargetX: 0.0,
+    prevLookTargetY: -0.04,
+    lastSaccadeBlink: -10,
+
+    // Interactive Text Box & Caret-Following state
+    inputFocused: false,
+    caretActive: false,
+    caretLookX: -0.45,
+    caretLookY: 0.74,
+    lastInputTime: -10,
+    lastInputLen: 0,
+    lastBackspaceBlink: -10,
+    expectantPhase: 0,
+    expectantTimer: 0,
+    curiousTiltTimer: 0,
+    curiousTiltDir: 1,
+    submitSeqId: 0,
+    submitTimers: [],
+    replyHideTimer: 0,
+
+    // "Aha!" Response choreography
+    responseElapsed: 0,
+    responsePhase: 0, // 0=inactive, 1=dip, 2=aha pop, 3=knowing nod, 4=settled
+
+    // Multi-click Tickle -> Laughing
+    clickBurstCount: 0,
+    lastClickTime: -10,
+    laughTimer: 0,
+    laughElapsed: 0,
+    laughLineIdx: 0,
+
+    // Petting (cursor stroke / rubbing)
+    petPrevX: 0,
+    petPrevY: 0,
+    petPrevTime: -10,
+    petLastDir: 0,
+    petReversals: 0,
+    petRubDist: 0,
+    petHoldTimer: 0,
+    petWasActive: false,
+
+    // Bored -> Drowsy -> Asleep cycle
+    lastActivityTime: 0,
+    boredSighTimer: 3.2,
+    drowsyNodTimer: 2.2,
+    sleepTime: 0,
+    wakeShakeTimer: 0,
+
+    // Autonomous human blinking & micro-gaze
+    nextBlink: 2.2,
+    blinkTimerL: 0,
+    blinkTimerR: 0,
+    blinkDelayR: 0,
+    doubleBlinkPending: false,
+    nextGlance: 3.0,
+    glanceX: 0.0,
+    glanceY: -0.04,
+
+    // Wink & happy reaction timers
+    winkTimer: 0,
+    winkSide: 'R',
+    happyTimer: 0,
+
+    // 3D Head-over-heels tumble
+    spinActive: false,
+    spinStart: 0,
+    spinDur: 0.92,
+    spinDir: 1,
+    spinTilt: 0,
+
+    // Work & Wait timers
+    workIdx: 0,
+    workTimer: 0,
+    orbitTime: 0,
+    typingTime: 0,
+  };
+
+  // ---------------------------------------------------------------------------
+  // 5. DOM References, Offscreen Text Measurer & Cached Geometry
+  // ---------------------------------------------------------------------------
+  const stageEl = document.getElementById('stage');
+  const svgEl = document.getElementById('mascot-svg');
+  const bodyGroupEl = document.getElementById('layer-body-group');
+  const bodyPathEl = document.getElementById('body-path');
+  const bodyClipPathEl = document.getElementById('body-clip-path');
+  const eyesGroupEl = document.getElementById('layer-eyes');
+  const eyeLeftEl = document.getElementById('eye-left');
+  const eyeRightEl = document.getElementById('eye-right');
+  const typingDotLeftEl = document.getElementById('typing-dot-left');
+  const typingDotRightEl = document.getElementById('typing-dot-right');
+  const alertDotEl = document.getElementById('alert-dot');
+  const notifyRingEl = document.getElementById('notify-ring');
+  const notifyDotEl = document.getElementById('notify-dot');
+  const sleepZsGroupEl = document.getElementById('layer-sleep-zs');
+  const sleepZNodes = [
+    document.getElementById('sleep-z-0'),
+    document.getElementById('sleep-z-1'),
+    document.getElementById('sleep-z-2'),
+  ];
+  const backOrbitsEl = document.getElementById('layer-back-orbits');
+  const frontOrbitsEl = document.getElementById('layer-front-orbits');
+  const themeToggleEl = document.getElementById('theme-toggle');
+  const themeLabelEl = document.getElementById('theme-label');
+  const chatFormEl = document.getElementById('chat-form');
+  const promptInputEl = document.getElementById('prompt-input');
+  const sendBtnEl = document.getElementById('send-btn');
+  const replyPillEl = document.getElementById('reply-pill');
+
+  const measureCanvas = document.createElement('canvas');
+  const measureCtx = measureCanvas.getContext('2d');
+
+  function syncInputMetrics() {
+    const r = svgEl.getBoundingClientRect();
+    app.rectCX = r.left + r.width * 0.5;
+    app.rectCY = r.top + r.height * 0.5;
+    app.rectR = Math.max(40, r.width * 0.5);
+
+    const ir = promptInputEl.getBoundingClientRect();
+    app.inputLeft = ir.left;
+    app.inputRight = ir.right;
+    app.inputCY = ir.top + ir.height * 0.5;
+
+    const cs = getComputedStyle(promptInputEl);
+    app.inputPadLeft = parseFloat(cs.paddingLeft) || 0;
+    if (measureCtx) {
+      measureCtx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    }
+  }
+  syncInputMetrics();
+  window.addEventListener('resize', syncInputMetrics, { passive: true });
+  window.addEventListener('scroll', syncInputMetrics, { passive: true });
+
+  const orbitNodes = ORBIT_DEFS.map((o) => {
+    const back = document.createElementNS(SVG_NS, 'path');
+    back.setAttribute('stroke', o.color);
+    back.setAttribute('stroke-width', o.w.toFixed(3));
+    backOrbitsEl.appendChild(back);
+
+    const front = document.createElementNS(SVG_NS, 'path');
+    front.setAttribute('stroke', o.color);
+    front.setAttribute('stroke-width', o.w.toFixed(3));
+    frontOrbitsEl.appendChild(front);
+
+    return { back, front, phase: o.phase };
+  });
+
+  // Build Studio Controls
+  const stateButtons = {};
+  const stateControlsEl = document.getElementById('state-controls');
+  for (const st of STATES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill' + (st.id === app.state ? ' active' : '');
+    btn.textContent = st.label;
+    btn.addEventListener('click', () => {
+      markActivity();
+      cancelSubmitLifecycle();
+      setState(st.id);
+    });
+    stateControlsEl.appendChild(btn);
+    stateButtons[st.id] = btn;
+  }
+
+  const actionControlsEl = document.getElementById('action-controls');
+  for (const act of ACTIONS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill';
+    btn.textContent = act.label;
+    btn.addEventListener('click', () => {
+      markActivity();
+      if (app.state === 'sleep') wakeUp(false);
+      triggerAction(act.id);
+    });
+    actionControlsEl.appendChild(btn);
+  }
+
+  const shapeButtons = {};
+  const shapeControlsEl = document.getElementById('shape-controls');
+  for (const sh of PICKER_SHAPE_DEFS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill pill-sm' + (sh.id === app.baseShape ? ' active' : '');
+    btn.textContent = sh.label;
+    btn.addEventListener('click', () => {
+      markActivity();
+      selectShape(sh.id, true);
+    });
+    shapeControlsEl.appendChild(btn);
+    shapeButtons[sh.id] = btn;
+  }
+
+  const colorButtons = {};
+  const colorControlsEl = document.getElementById('color-controls');
+  for (const col of PALETTE) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'swatch' + (col.id === app.color.id ? ' active' : '');
+    btn.style.backgroundColor = col.hex;
+    btn.title = col.label;
+    btn.setAttribute('aria-label', col.label);
+    btn.addEventListener('click', () => {
+      markActivity();
+      setColor(col);
+    });
+    colorControlsEl.appendChild(btn);
+    colorButtons[col.id] = btn;
+  }
+
+  function setTheme(nextTheme) {
+    app.theme = nextTheme;
+    document.documentElement.setAttribute('data-theme', app.theme);
+    themeLabelEl.textContent = app.theme === 'light' ? 'Dark' : 'Light';
+    applyColors();
+  }
+
+  themeToggleEl.addEventListener('click', () => {
+    markActivity();
+    setTheme(app.theme === 'light' ? 'dark' : 'light');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 6. State, Expression & Lifelike Behavior Controls
+  // ---------------------------------------------------------------------------
+  function markActivity() {
+    app.lastActivityTime = app.time;
+  }
+
+  function applyColors() {
+    const hex = app.color.hex;
+    const lum = hexLuminance(hex);
+    const eyeHex = lum > 0.55 ? '#111111' : '#FFFFFF';
+
+    bodyPathEl.setAttribute('fill', hex);
+    typingDotLeftEl.setAttribute('fill', hex);
+    typingDotRightEl.setAttribute('fill', hex);
+    alertDotEl.setAttribute('fill', hex);
+
+    const zColor = app.theme === 'light' ? 'rgba(17,17,17,0.42)' : 'rgba(244,244,245,0.46)';
+    sleepZsGroupEl.setAttribute('fill', zColor);
+
+    const needsRim = (app.theme === 'light' && lum > 0.88) || (app.theme === 'dark' && lum < 0.025);
+    if (needsRim) {
+      bodyPathEl.setAttribute('stroke', app.theme === 'light' ? 'rgba(17,17,17,0.14)' : 'rgba(255,255,255,0.18)');
+      bodyPathEl.setAttribute('stroke-width', '0.026');
+    } else {
+      bodyPathEl.removeAttribute('stroke');
+      bodyPathEl.removeAttribute('stroke-width');
+    }
+
+    eyeLeftEl.setAttribute('fill', eyeHex);
+    eyeRightEl.setAttribute('fill', eyeHex);
+    notifyRingEl.setAttribute('fill', app.theme === 'light' ? '#f6f6f4' : '#0c0c0e');
+  }
+
+  function setColor(col) {
+    app.color = col;
+    for (const id in colorButtons) colorButtons[id].classList.toggle('active', id === col.id);
+    applyColors();
+    S.scale.kick(0.9);
+  }
+
+  function morphToData(data, shapeId, subtlePop) {
+    tgtPts.set(data.pts);
+    if (shapeId) {
+      app.activeShape = shapeId;
+      S.eyeAX.set(data.ax);
+      S.eyeAY.set(data.ay);
+      S.eyeSc.set(data.es);
+      S.safeR.set(data.minInnerR);
+    }
+    if (subtlePop) {
+      S.sx.kick(1.2);
+      S.sy.kick(-1.2);
+    }
+  }
+
+  function selectShape(shapeId, userInitiated) {
+    const data = SHAPES[shapeId];
+    if (!data) return;
+    if (userInitiated) {
+      app.baseShape = shapeId;
+      for (const id in shapeButtons) shapeButtons[id].classList.toggle('active', id === shapeId);
+      if (app.state === 'alert' || app.state === 'wait' || app.state === 'sleep') {
+        setState('idle');
+      }
+    }
+    if (app.state !== 'alert' && app.state !== 'wait') {
+      morphToData(data, shapeId, true);
+    }
+  }
+
+  function setEyePreset(preset) {
+    if (preset === 'normal') {
+      S.eyeW.set(0.33); S.eyeH.set(0.66); S.eyeGap.set(0.55); S.eyeRot.set(0); S.happy.set(0);
+    } else if (preset === 'aha') {
+      // Bright widened "AHH! I found it!" eyes
+      S.eyeW.set(0.37); S.eyeH.set(0.74); S.eyeGap.set(0.59); S.eyeRot.set(0); S.happy.set(0);
+    } else if (preset === 'notify') {
+      S.eyeW.set(0.42); S.eyeH.set(0.46); S.eyeGap.set(0.62); S.eyeRot.set(0); S.happy.set(0);
+    } else if (preset === 'focused') {
+      S.eyeW.set(0.32); S.eyeH.set(0.54); S.eyeGap.set(0.52); S.eyeRot.set(0); S.happy.set(0);
+    } else if (preset === 'happy') {
+      S.eyeW.set(0.39); S.eyeH.set(0.44); S.eyeGap.set(0.58); S.eyeRot.set(0); S.happy.set(1);
+    } else if (preset === 'laugh') {
+      S.eyeW.set(0.41); S.eyeH.set(0.40); S.eyeGap.set(0.58); S.eyeRot.set(0); S.happy.set(1);
+    } else if (preset === 'pet') {
+      S.eyeW.set(0.40); S.eyeH.set(0.38); S.eyeGap.set(0.58); S.eyeRot.set(0); S.happy.set(1);
+    }
+  }
+
+  function setState(newState) {
+    const prev = app.state;
+    app.state = newState;
+    for (const id in stateButtons) stateButtons[id].classList.toggle('active', id === newState);
+
+    S.typing.set(0);
+    S.alertD.set(0);
+    S.notify.set(0);
+    S.orbits.set(0);
+    S.sleep.set(0);
+    S.scale.set(1.0);
+    S.sx.set(1.0);
+    S.sy.set(1.0);
+    S.eyeOp.set(1.0);
+    S.bodyRot.set(0);
+    app.happyTimer = 0;
+    app.laughTimer = 0;
+    app.responsePhase = 0;
+    app.responseElapsed = 0;
+
+    if (prev === 'wait' && newState !== 'wait') {
+      S.scale.kick(3.8);
+      S.sx.kick(1.8);
+      S.sy.kick(-1.6);
+    }
+
+    if (newState === 'idle') {
+      setEyePreset('normal');
+      morphToData(SHAPES[app.baseShape], app.baseShape, prev !== 'idle');
+    } else if (newState === 'wait') {
+      setEyePreset('normal');
+      morphToData(DOT_DATA, null, false);
+      S.scale.set(0.20);
+      S.eyeOp.set(0);
+      S.typing.set(1);
+      app.typingTime = 0;
+    } else if (newState === 'work') {
+      setEyePreset('focused');
+      S.orbits.set(1);
+      app.workIdx = 0;
+      app.workTimer = 0;
+      morphToData(SHAPES[WORK_CYCLE[0]], WORK_CYCLE[0], true);
+      triggerSpin(1, 0.92, -14);
+    } else if (newState === 'response') {
+      // Upgraded "Aha! I found it" -> "Ha, I know what you mean" choreography
+      morphToData(SHAPES[app.baseShape], app.baseShape, false);
+      setEyePreset('focused');
+      app.responsePhase = 1; // 90ms anticipation dip
+      app.responseElapsed = 0;
+      S.offY.kick(1.5);
+      S.sx.kick(1.2);
+      S.sy.kick(-1.3);
+    } else if (newState === 'alert') {
+      morphToData(ALERT_DATA, null, true);
+      S.eyeOp.set(0);
+      S.alertD.set(1);
+      S.offY.kick(-2.2);
+    } else if (newState === 'notify') {
+      setEyePreset('notify');
+      morphToData(SHAPES[app.baseShape], app.baseShape, true);
+      S.notify.set(1);
+      S.scale.kick(1.4);
+    } else if (newState === 'sleep') {
+      setEyePreset('normal');
+      morphToData(SHAPES[app.baseShape], app.baseShape, false);
+      S.sleep.set(1);
+      app.sleepTime = 0;
+      app.petHoldTimer = 0;
+      S.pet.set(0);
+    }
+  }
+
+  function wakeUp(showGreeting = false) {
+    if (app.state !== 'sleep') return;
+    markActivity();
+    setState('idle');
+    // Startled perk-up jump + groggy double-blink + subtle head-shake
+    S.offY.kick(-2.9);
+    S.sy.kick(1.9);
+    S.sx.kick(-1.3);
+    app.wakeShakeTimer = 0.42;
+    triggerQuickBlink(true);
+    if (showGreeting) {
+      showReply("oh—hey, I'm up");
+    }
+  }
+
+  function triggerBounce(power = 1.0) {
+    S.offY.kick(-3.2 * power);
+    S.sx.kick(2.2 * power);
+    S.sy.kick(-2.4 * power);
+  }
+
+  function triggerWink(side = 'R') {
+    app.winkSide = side;
+    app.winkTimer = 0.36;
+    S.bodyRot.kick(side === 'R' ? 28 : -28);
+  }
+
+  function triggerSpin(dir = 1, dur = 0.92, tilt = -12) {
+    app.spinActive = true;
+    app.spinStart = app.time;
+    app.spinDur = dur;
+    app.spinDir = dir;
+    app.spinTilt = tilt * DEG;
+    S.offY.kick(-2.2);
+    S.sy.kick(1.4);
+    S.sx.kick(-1.2);
+  }
+
+  function triggerAction(id) {
+    if (id === 'wink') triggerWink(Math.random() > 0.3 ? 'R' : 'L');
+    else if (id === 'bounce') triggerBounce(1.0);
+    else if (id === 'spin') triggerSpin(1, 0.92, (Math.random() - 0.5) * 26);
+  }
+
+  function triggerQuickBlink(doubleBlink = false) {
+    app.blinkTimerL = 0.105;
+    app.blinkDelayR = 0.015;
+    if (doubleBlink) {
+      app.doubleBlinkPending = true;
+      app.nextBlink = 0.24;
+    }
+  }
+
+  function startFullLaugh() {
+    app.laughTimer = 1.16;
+    app.laughElapsed = 0;
+    app.happyTimer = 0;
+    setEyePreset('laugh');
+    S.happy.snap(1);
+    const line = LAUGH_LINES[app.laughLineIdx % LAUGH_LINES.length];
+    app.laughLineIdx++;
+    showReply(line);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. Interactive Text Box: Caret-Following Gaze, Micro-Reactions & Lifecycle
+  // ---------------------------------------------------------------------------
+  function showReply(text) {
+    replyPillEl.textContent = text;
+    replyPillEl.classList.add('visible');
+    clearTimeout(app.replyHideTimer);
+    app.replyHideTimer = setTimeout(() => {
+      replyPillEl.classList.remove('visible');
+    }, 6000);
+  }
+
+  function hideReply() {
+    clearTimeout(app.replyHideTimer);
+    replyPillEl.classList.remove('visible');
+  }
+
+  function cancelSubmitLifecycle() {
+    app.submitSeqId++;
+    for (const id of app.submitTimers) clearTimeout(id);
+    app.submitTimers.length = 0;
+  }
+
+  function updateSendButton() {
+    const hasText = promptInputEl.value.trim().length > 0;
+    sendBtnEl.classList.toggle('ready', hasText);
+  }
+
+  function updateCaretGaze() {
+    const val = promptInputEl.value;
+    const caretIdx = promptInputEl.selectionStart != null ? promptInputEl.selectionStart : val.length;
+    const prefix = val.slice(0, caretIdx);
+    const textW = measureCtx ? measureCtx.measureText(prefix).width : caretIdx * 8;
+
+    const rawX = app.inputLeft + app.inputPadLeft + textW - promptInputEl.scrollLeft;
+    const caretScreenX = clamp(rawX, app.inputLeft + 6, Math.max(app.inputLeft + 6, app.inputRight - 8));
+    const caretScreenY = app.inputCY;
+
+    const inputW = Math.max(120, app.inputRight - app.inputLeft);
+    const dx = caretScreenX - app.rectCX;
+    const dy = caretScreenY - app.rectCY;
+
+    app.caretLookX = clamp((dx / (inputW * 0.52)) * 0.88, -0.90, 0.90);
+    app.caretLookY = clamp(0.62 + (dy / Math.max(140, app.rectR * 1.9)) * 0.24, 0.58, 0.84);
+    app.caretActive = true;
+    app.expectantPhase = 0;
+    app.expectantTimer = 0;
+  }
+
+  promptInputEl.addEventListener('focus', () => {
+    markActivity();
+    if (app.state === 'sleep') wakeUp(true);
+    syncInputMetrics();
+    app.inputFocused = true;
+    app.lastInputTime = app.time;
+    app.pointerRefX = app.pointerX;
+    app.pointerRefY = app.pointerY;
+    updateCaretGaze();
+  });
+
+  promptInputEl.addEventListener('blur', () => {
+    app.inputFocused = false;
+    app.caretActive = false;
+    app.expectantPhase = 0;
+  });
+
+  promptInputEl.addEventListener('input', () => {
+    markActivity();
+    if (app.state === 'sleep') wakeUp(false);
+    const val = promptInputEl.value;
+    const prevLen = app.lastInputLen;
+    app.inputFocused = true;
+    app.lastInputLen = val.length;
+    app.lastInputTime = app.time;
+    app.pointerRefX = app.pointerX;
+    app.pointerRefY = app.pointerY;
+
+    updateSendButton();
+    updateCaretGaze();
+
+    if (val.length > 0 && replyPillEl.classList.contains('visible')) {
+      hideReply();
+    }
+
+    if (val.length < prevLen) {
+      if (app.time - app.lastBackspaceBlink > 1.2 && Math.random() < 0.35) {
+        app.lastBackspaceBlink = app.time;
+        triggerQuickBlink(false);
+      }
+    } else if (val.length > prevLen) {
+      const caretIdx = promptInputEl.selectionStart != null ? promptInputEl.selectionStart : val.length;
+      const typedChar = val.charAt(Math.max(0, caretIdx - 1));
+
+      if (typedChar === '?') {
+        app.curiousTiltDir = app.caretLookX >= 0 ? 1 : -1;
+        app.curiousTiltTimer = 0.75;
+        S.bodyRot.kick(app.curiousTiltDir * 30);
+      } else if (typedChar === '!') {
+        S.offY.kick(-2.1);
+        S.sy.kick(1.3);
+        S.sx.kick(-1.1);
+      } else {
+        const lastWord = val.slice(0, caretIdx).split(/\s+/).pop() || '';
+        if (lastWord.length === 5 && /^[A-Z]{5}$/.test(lastWord)) {
+          S.offY.kick(-1.9);
+          S.sy.kick(1.1);
+          S.sx.kick(-0.9);
+        }
+      }
+    }
+  });
+
+  const syncCaretOnNav = () => {
+    if (!app.inputFocused) return;
+    markActivity();
+    app.lastInputTime = app.time;
+    app.pointerRefX = app.pointerX;
+    app.pointerRefY = app.pointerY;
+    updateCaretGaze();
+  };
+  promptInputEl.addEventListener('keyup', syncCaretOnNav);
+  promptInputEl.addEventListener('click', syncCaretOnNav);
+  promptInputEl.addEventListener('select', syncCaretOnNav);
+
+  const SHAPE_KEYWORDS = [
+    ['circle', 'circle'], ['round', 'circle'],
+    ['cloud', 'cloud'],
+    ['square', 'diamond'], ['diamond', 'diamond'],
+    ['sparkle', 'sparkle'], ['star', 'sparkle'],
+    ['clover', 'clover'],
+    ['pebble', 'pebble'],
+    ['flower', 'flower'],
+    ['drop', 'drop'], ['tear', 'drop'],
+    ['squircle', 'squircle'], ['dome', 'dome'], ['arch', 'dome'],
+    ['pill', 'pill'], ['capsule', 'capsule'], ['tall', 'capsule'],
+    ['triangle', 'triangle'],
+    ['pentagon', 'pentagon'],
+    ['hexagon', 'hexagon'], ['hex', 'hexagon'],
+    ['burst', 'burst'], ['spiky', 'burst'],
+  ];
+
+  const COLOR_KEYWORDS = [
+    ['black', 'black'], ['blue', 'blue'], ['purple', 'purple'], ['violet', 'purple'],
+    ['red', 'red'], ['tangerine', 'tangerine'], ['orange', 'orange'],
+    ['green', 'green'], ['teal', 'teal'], ['cyan', 'teal'],
+    ['pink', 'pink'], ['brown', 'brown'], ['gray', 'gray'], ['grey', 'gray'],
+    ['white', 'white'],
+  ];
+
+  function interpretPrompt(raw) {
+    const text = raw.trim();
+    const low = text.toLowerCase();
+    const applied = [];
+
+    let targetColor = null;
+    for (const [kw, id] of COLOR_KEYWORDS) {
+      if (new RegExp('\\b' + kw + '\\b').test(low)) {
+        targetColor = PALETTE.find((c) => c.id === id);
+        break;
+      }
+    }
+
+    let targetShape = null;
+    for (const [kw, id] of SHAPE_KEYWORDS) {
+      if (new RegExp('\\b' + kw + '\\b').test(low)) {
+        targetShape = id;
+        break;
+      }
+    }
+
+    let targetTheme = null;
+    if (/\b(dark|night)\b/.test(low)) targetTheme = 'dark';
+    else if (/\b(light|day)\b/.test(low)) targetTheme = 'light';
+
+    let targetAction = null;
+    if (/\b(spin|flip|tumble|roll)\b/.test(low)) targetAction = 'spin';
+    else if (/\b(wink)\b/.test(low)) targetAction = 'wink';
+    else if (/\b(bounce|jump|hop)\b/.test(low)) targetAction = 'bounce';
+
+    let targetState = null;
+    if (/\b(alert|warn|warning|danger)\b/.test(low)) targetState = 'alert';
+    else if (/\b(notify|notification|ping|badge)\b/.test(low)) targetState = 'notify';
+    else if (/\b(sleep|nap|bedtime|rest)\b/.test(low)) targetState = 'sleep';
+
+    const execute = () => {
+      if (targetTheme) {
+        setTheme(targetTheme);
+        applied.push(targetTheme + ' mode');
+      }
+      if (targetColor) {
+        setColor(targetColor);
+        applied.push(targetColor.label.toLowerCase());
+      }
+      if (targetShape) {
+        selectShape(targetShape, true);
+        const def = PICKER_SHAPE_DEFS.find((d) => d.id === targetShape);
+        applied.push((def ? def.label : targetShape).toLowerCase());
+      }
+
+      if (targetState) {
+        setState(targetState);
+        if (targetState === 'sleep') return 'Alright, catching a quick nap...';
+        return 'Aha — ' + targetState + ' mode on.';
+      }
+
+      setState('response');
+      if (targetAction) {
+        triggerAction(targetAction);
+        applied.push(targetAction === 'spin' ? '3D spin' : targetAction);
+      }
+
+      if (applied.length === 1) {
+        if (targetColor) return 'Say less — going ' + applied[0] + '.';
+        if (targetShape) return 'Ooh, ' + applied[0] + ' mode — nice.';
+        if (targetTheme) return 'Switching to ' + applied[0] + '.';
+        return 'Aha — one ' + applied[0] + ' coming up.';
+      }
+      if (applied.length > 1) {
+        return 'Aha — ' + applied.join(' + ') + ', got it.';
+      }
+
+      if (/^(hi|hey|hello|yo|sup|hola|salam|marhaba)\b/.test(low)) {
+        return 'Hey! What are we getting into?';
+      }
+      if (/\b(good|nice|cool|clean|sick|love|fire|great|awesome|perfect)\b/.test(low)) {
+        return 'Ha, appreciate that.';
+      }
+      if (/\b(who are you|what are you|your name)\b/.test(low)) {
+        return 'Grok Bot — pure math, springs, and eyes.';
+      }
+      if (text.endsWith('?')) {
+        return 'Ohhh, I know what you mean.';
+      }
+      if (text.length >= 5 && text === text.toUpperCase() && /[A-Z]/.test(text)) {
+        return 'Haha loud and clear!';
+      }
+      if (text.length > 48) {
+        return 'Aha — read every word, I see where you are going.';
+      }
+      return 'Aha — got it.';
+    };
+
+    return { execute, staysInSpecialState: Boolean(targetState) };
+  }
+
+  function submitPrompt(rawText) {
+    const text = rawText.trim();
+    if (!text) return;
+
+    markActivity();
+    cancelSubmitLifecycle();
+    const seqId = app.submitSeqId;
+    const plan = interpretPrompt(text);
+
+    promptInputEl.value = '';
+    app.lastInputLen = 0;
+    updateSendButton();
+    hideReply();
+
+    const waitMs = 540;
+    const workMs = Math.round(clamp(1450 + text.length * 10, 1450, 2100));
+
+    setState('wait');
+
+    app.submitTimers.push(setTimeout(() => {
+      if (app.submitSeqId !== seqId) return;
+      setState('work');
+    }, waitMs));
+
+    app.submitTimers.push(setTimeout(() => {
+      if (app.submitSeqId !== seqId) return;
+      const reply = plan.execute();
+      showReply(reply);
+
+      if (!plan.staysInSpecialState) {
+        app.submitTimers.push(setTimeout(() => {
+          if (app.submitSeqId !== seqId) return;
+          if (app.state === 'response') setState('idle');
+        }, 2400));
+      }
+    }, waitMs + workMs));
+  }
+
+  chatFormEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitPrompt(promptInputEl.value);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 8. Pointer / Touch Input: Tracking, Petting Detection, Wake-Up, Tickle
+  // ---------------------------------------------------------------------------
+  window.addEventListener('pointermove', (e) => {
+    const prevX = app.pointerX;
+    const prevY = app.pointerY;
+    const prevT = app.lastPointerTime;
+
+    app.pointerActive = true;
+    app.pointerX = e.clientX;
+    app.pointerY = e.clientY;
+    app.lastPointerTime = app.time;
+
+    const moveDist = hypot(e.clientX - prevX, e.clientY - prevY);
+    if (moveDist > 6) {
+      markActivity();
+    }
+
+    // Brisk cursor movement wakes up sleeping mascot
+    if (app.state === 'sleep') {
+      const dtMove = Math.max(0.016, app.time - prevT);
+      const speed = moveDist / dtMove;
+      if (speed > 420 || moveDist > 85) {
+        wakeUp(false);
+      }
+      return;
+    }
+
+    if (app.caretActive && hypot(e.clientX - app.pointerRefX, e.clientY - app.pointerRefY) > 28) {
+      app.caretActive = false;
+    }
+
+    // Petting detection: gentle back-and-forth rub over mascot body/top (not clicking)
+    if (e.buttons === 0 && (app.state === 'idle' || app.state === 'notify' || app.state === 'response') && app.laughTimer <= 0) {
+      const dxC = e.clientX - app.rectCX;
+      const dyC = e.clientY - app.rectCY;
+      const distC = hypot(dxC, dyC);
+      if (distC < app.rectR * 0.88) {
+        const mdx = e.clientX - app.petPrevX;
+        const absDx = Math.abs(mdx);
+        if (app.petPrevTime > 0 && app.time - app.petPrevTime < 0.35 && absDx >= 1.5 && absDx < 90) {
+          app.petRubDist += absDx;
+          const dir = mdx > 0 ? 1 : -1;
+          if (app.petLastDir !== 0 && dir !== app.petLastDir) {
+            app.petReversals++;
+          }
+          app.petLastDir = dir;
+
+          if (app.petReversals >= 2 && app.petRubDist >= 55) {
+            app.petHoldTimer = 0.55;
+            app.petWasActive = true;
+          }
+        }
+        app.petPrevX = e.clientX;
+        app.petPrevY = e.clientY;
+        app.petPrevTime = app.time;
+      }
+    }
+  }, { passive: true });
+
+  window.addEventListener('pointerleave', () => {
+    app.pointerActive = false;
+  });
+
+  stageEl.addEventListener('pointerdown', (e) => {
+    markActivity();
+    app.pointerActive = true;
+    app.pointerX = e.clientX;
+    app.pointerY = e.clientY;
+    app.lastPointerTime = app.time;
+    app.caretActive = false;
+    app.petHoldTimer = 0;
+    S.pet.set(0);
+
+    if (app.state === 'sleep') {
+      wakeUp(true);
+      return;
+    }
+
+    if (app.state === 'alert') {
+      S.offY.kick(-2.2);
+      S.bodyRot.kick((Math.random() < 0.5 ? -1 : 1) * 45);
+      return;
+    }
+
+    if (app.state === 'idle' || app.state === 'notify' || app.state === 'response') {
+      if (app.time - app.lastClickTime < 0.85) {
+        app.clickBurstCount++;
+      } else {
+        app.clickBurstCount = 1;
+      }
+      app.lastClickTime = app.time;
+
+      if (app.clickBurstCount >= 4) {
+        app.clickBurstCount = 0;
+        startFullLaugh();
+      } else if (app.clickBurstCount >= 2) {
+        // Building up to laugh: playful bounce + alternating tilt, eyes stay normal until he laughs
+        const dir = app.clickBurstCount % 2 === 0 ? 1 : -1;
+        S.offY.kick(-2.4);
+        S.sx.kick(1.8);
+        S.sy.kick(-1.9);
+        S.bodyRot.kick(dir * 34);
+      } else {
+        // 1 click: friendly bounce + occasional wink, eyes stay normal
+        triggerBounce(0.78);
+        if (Math.random() < 0.45) {
+          triggerWink('R');
+        }
+      }
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 9. Closed Catmull-Rom Cubic Bezier Contour Builder
+  // ---------------------------------------------------------------------------
+  function buildContourPath(p) {
+    const parts = new Array(N + 1);
+    parts[0] = 'M' + p[0].toFixed(3) + ' ' + p[1].toFixed(3);
+    for (let i = 0; i < N; i++) {
+      const im = ((i - 1 + N) % N) * 2;
+      const i0 = i * 2;
+      const i1 = ((i + 1) % N) * 2;
+      const i2 = ((i + 2) % N) * 2;
+
+      const x1 = p[i0], y1 = p[i0 + 1];
+      const x2 = p[i1], y2 = p[i1 + 1];
+      const c1x = x1 + (x2 - p[im]) / 6;
+      const c1y = y1 + (y2 - p[im + 1]) / 6;
+      const c2x = x2 - (p[i2] - x1) / 6;
+      const c2y = y2 - (p[i2 + 1] - y1) / 6;
+
+      parts[i + 1] =
+        'C' + c1x.toFixed(3) + ' ' + c1y.toFixed(3) +
+        ' ' + c2x.toFixed(3) + ' ' + c2y.toFixed(3) +
+        ' ' + x2.toFixed(3) + ' ' + y2.toFixed(3);
+    }
+    return parts.join('') + 'Z';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 10. Parametric Human-Like Eye Path Builder (Symmetric Pill Caps + Sleep Curve)
+  // ---------------------------------------------------------------------------
+  function buildArcCrescentPath(hw, archHeight, thickness, invertDown) {
+    // Clean, designer-grade filled crescent arc with rounded semicircular endcaps
+    // invertDown = false -> joyful ^ ^ upward smile arch (laugh / pet / happy)
+    // invertDown = true  -> peaceful ︶ ︶ downward resting closed eyelid (sleep)
+    const dir = invertDown ? 1 : -1;
+    const tipY = -dir * archHeight * 0.42;
+    const midY = dir * archHeight * 0.78;
+    const ht = thickness * 0.5;
+    const ctrlX = hw * 0.56;
+    const capX = hw + ht * 0.72;
+
+    const topTipY = tipY - ht;
+    const botTipY = tipY + ht;
+    const topMidY = midY - ht;
+    const botMidY = midY + ht;
+
+    return (
+      'M' + (-hw).toFixed(4) + ' ' + topTipY.toFixed(4) +
+      'C' + (-ctrlX).toFixed(4) + ' ' + topMidY.toFixed(4) +
+      ' ' + ctrlX.toFixed(4) + ' ' + topMidY.toFixed(4) +
+      ' ' + hw.toFixed(4) + ' ' + topTipY.toFixed(4) +
+      // Right rounded endcap
+      'C' + capX.toFixed(4) + ' ' + (tipY - ht * 0.35).toFixed(4) +
+      ' ' + capX.toFixed(4) + ' ' + (tipY + ht * 0.35).toFixed(4) +
+      ' ' + hw.toFixed(4) + ' ' + botTipY.toFixed(4) +
+      // Inner return curve
+      'C' + ctrlX.toFixed(4) + ' ' + botMidY.toFixed(4) +
+      ' ' + (-ctrlX).toFixed(4) + ' ' + botMidY.toFixed(4) +
+      ' ' + (-hw).toFixed(4) + ' ' + botTipY.toFixed(4) +
+      // Left rounded endcap
+      'C' + (-capX).toFixed(4) + ' ' + (tipY + ht * 0.35).toFixed(4) +
+      ' ' + (-capX).toFixed(4) + ' ' + (tipY - ht * 0.35).toFixed(4) +
+      ' ' + (-hw).toFixed(4) + ' ' + topTipY.toFixed(4) +
+      'Z'
+    );
+  }
+
+  function buildEyePath(w, h, ly, open, happyAmt, sleepAmt) {
+    const hw = Math.max(0.02, w * 0.5);
+    const hh = Math.max(0.02, h * 0.5);
+
+    // 1) Peaceful resting closed eyelids (︶ ︶) when asleep
+    if (sleepAmt > 0.55) {
+      const sF = clamp((sleepAmt - 0.55) / 0.45, 0, 1);
+      const arcW = hw * (1.06 + 0.08 * sF);
+      const arcH = hw * (0.44 * sF + 0.14);
+      const thick = 0.064 - 0.014 * sF;
+      return buildArcCrescentPath(arcW, arcH, thick, true);
+    }
+
+    // 2) Chunky rounded horseshoe laugh/happy eyes (exact match to official Grok Bot laugh)
+    if (happyAmt > 0.35 && sleepAmt < 0.2) {
+      const hF = clamp((happyAmt - 0.35) / 0.65, 0, 1);
+      // Outer dome radius & tight inner U-notch radius create the plump chunky horseshoe
+      const rOut = hw * (1.16 + 0.10 * hF);
+      const rIn = rOut * (0.28 + 0.06 * (1 - clamp(open, 0.2, 1.0)));
+      const capR = (rOut - rIn) * 0.5;
+      const y0 = rOut * 0.30; // base line slightly below center so dome rises cleanly
+      return (
+        'M' + (-rOut).toFixed(4) + ' ' + y0.toFixed(4) +
+        'A' + rOut.toFixed(4) + ' ' + rOut.toFixed(4) + ' 0 0 1 ' + rOut.toFixed(4) + ' ' + y0.toFixed(4) +
+        'A' + capR.toFixed(4) + ' ' + capR.toFixed(4) + ' 0 0 1 ' + rIn.toFixed(4) + ' ' + y0.toFixed(4) +
+        'A' + rIn.toFixed(4) + ' ' + rIn.toFixed(4) + ' 0 0 0 ' + (-rIn).toFixed(4) + ' ' + y0.toFixed(4) +
+        'A' + capR.toFixed(4) + ' ' + capR.toFixed(4) + ' 0 0 1 ' + (-rOut).toFixed(4) + ' ' + y0.toFixed(4) +
+        'Z'
+      );
+    }
+
+    const down = clamp(ly, 0, 1);
+    const up = clamp(-ly, 0, 1);
+
+    let hTop = hh * (1 - 0.52 * down - 0.04 * up);
+    let hBot = hh * (1 - 0.06 * down - 0.24 * up);
+
+    const hwTop = hw;
+    const hwBot = hw;
+
+    const effOpen = open * (1 - sleepAmt * 0.85);
+    const close = clamp(1 - effOpen, 0, 0.96);
+    const topCloseScale = Math.max(0.06, 1 - close * 1.18);
+    const botCloseScale = Math.max(0.06, 1 - close * 0.68);
+    const yShift = close * hh * 0.14;
+
+    hTop = Math.max(0.018, hTop * topCloseScale);
+    hBot = Math.max(0.018, hBot * botCloseScale);
+
+    // Strictly symmetric corner radii
+    const r = Math.min(hw, (hTop + hBot) * 0.5);
+    const ktX = hwTop * KAPPA;
+    const ktY = r * KAPPA;
+    const kbX = hwBot * KAPPA;
+    const kbY = r * KAPPA;
+
+    const topY = -hTop + yShift;
+    const topShoulderY = topY + r;
+    const botY = hBot + yShift;
+    const botShoulderY = botY - r;
+
+    const archLift = happyAmt * (1 - sleepAmt) * Math.min(hBot * 0.55, hwBot * 0.35);
+    const botMidY = botY - archLift;
+
+    return (
+      'M' + (-hwTop).toFixed(4) + ' ' + topShoulderY.toFixed(4) +
+      'C' + (-hwTop).toFixed(4) + ' ' + (topShoulderY - ktY).toFixed(4) +
+      ' ' + (-ktX).toFixed(4) + ' ' + topY.toFixed(4) +
+      ' 0 ' + topY.toFixed(4) +
+      'C' + ktX.toFixed(4) + ' ' + topY.toFixed(4) +
+      ' ' + hwTop.toFixed(4) + ' ' + (topShoulderY - ktY).toFixed(4) +
+      ' ' + hwTop.toFixed(4) + ' ' + topShoulderY.toFixed(4) +
+      'L' + hwBot.toFixed(4) + ' ' + botShoulderY.toFixed(4) +
+      'C' + hwBot.toFixed(4) + ' ' + (botShoulderY + kbY - archLift * 0.5).toFixed(4) +
+      ' ' + kbX.toFixed(4) + ' ' + botMidY.toFixed(4) +
+      ' 0 ' + botMidY.toFixed(4) +
+      'C' + (-kbX).toFixed(4) + ' ' + botMidY.toFixed(4) +
+      ' ' + (-hwBot).toFixed(4) + ' ' + (botShoulderY + kbY - archLift * 0.5).toFixed(4) +
+      ' ' + (-hwBot).toFixed(4) + ' ' + botShoulderY.toFixed(4) +
+      'Z'
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 11. 3D Head-Over-Heels Tumble Helper
+  // ---------------------------------------------------------------------------
+  function getTumble() {
+    if (!app.spinActive) return null;
+    const p = clamp((app.time - app.spinStart) / app.spinDur, 0, 1);
+    if (p >= 1) {
+      app.spinActive = false;
+      return null;
+    }
+    const K = 0.34;
+    const io = p < K ? (p * p) / K : 1 - ((1 - p) * (1 - p)) / (1 - K);
+    const e = io + 0.032 * Math.sin(Math.PI * clamp((p - 0.55) / 0.45, 0, 1));
+    return {
+      phi: TAU * app.spinDir * e,
+      a: app.spinTilt,
+      p,
+      dir: app.spinDir,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 12. Main High-FPS Animation Loop (Fixed 120Hz Physics + Visibility Pause)
+  // ---------------------------------------------------------------------------
+  let lastTs = performance.now();
+  let orbitsCleared = true;
+  let sleepZsCleared = true;
+
+  function step(now) {
+    app.rafId = 0;
+    const dt = Math.min(0.04, Math.max(0.0001, (now - lastTs) / 1000));
+    lastTs = now;
+    app.time += dt;
+    const t = app.time;
+
+    // -- "Aha! I found it" -> "Ha, I know what you mean" Response Choreography --
+    if (app.state === 'response' && app.responsePhase > 0) {
+      app.responseElapsed += dt;
+      if (app.responsePhase === 1 && app.responseElapsed >= 0.09) {
+        // Phase 2: Lightbulb "AHH!" upward pop-stretch + bright widened eyes
+        app.responsePhase = 2;
+        setEyePreset('aha');
+        S.offY.kick(-3.9);
+        S.sy.kick(2.4);
+        S.sx.kick(-1.7);
+      } else if (app.responsePhase === 2 && app.responseElapsed >= 0.42) {
+        // Phase 3: Confident knowing nod with open attentive eyes ("ha, I know what you mean")
+        app.responsePhase = 3;
+        setEyePreset('normal');
+        S.offY.kick(1.3);
+        S.bodyRot.kick(14);
+      } else if (app.responsePhase === 3 && app.responseElapsed >= 1.45) {
+        app.responsePhase = 4;
+        setEyePreset('normal');
+      }
+    }
+
+    // -- Multi-Click Laughing Choreography: slow 2-beat "ha... ha" (up-left, up-right) --
+    let laughOffsetX = 0;
+    let laughOffsetY = 0;
+    let laughRot = 0;
+    let laughScaleAdd = 0;
+    let laughSquashX = 1.0;
+    let laughSquashY = 1.0;
+    let laughOpenMod = 1.0;
+    if (app.laughTimer > 0) {
+      app.laughTimer -= dt;
+      app.laughElapsed += dt;
+      const beatDur = 0.56;
+      const e = app.laughElapsed;
+      if (e < beatDur) {
+        // Beat 1 ("ha!"): smooth joyful arc UP-LEFT
+        const p = Math.sin(Math.PI * clamp(e / beatDur, 0, 1));
+        const lift = Math.pow(p, 0.85);
+        laughOffsetX = -0.105 * lift;
+        laughOffsetY = -0.115 * lift;
+        laughRot = -9.5 * lift;
+        laughScaleAdd = 0.025 * lift;
+        laughSquashX = 1 - 0.045 * lift;
+        laughSquashY = 1 + 0.055 * lift;
+        laughOpenMod = 0.85 + 0.15 * lift;
+      } else if (e < beatDur * 2) {
+        // Beat 2 ("ha!"): smooth joyful arc UP-RIGHT
+        const p = Math.sin(Math.PI * clamp((e - beatDur) / beatDur, 0, 1));
+        const lift = Math.pow(p, 0.85);
+        laughOffsetX = 0.105 * lift;
+        laughOffsetY = -0.115 * lift;
+        laughRot = 9.5 * lift;
+        laughScaleAdd = 0.025 * lift;
+        laughSquashX = 1 - 0.045 * lift;
+        laughSquashY = 1 + 0.055 * lift;
+        laughOpenMod = 0.85 + 0.15 * lift;
+      }
+      if (app.laughTimer <= 0) {
+        S.scale.kick(0.5);
+        triggerQuickBlink(false);
+        if (app.state === 'idle') setEyePreset('normal');
+      }
+    }
+
+    // -- Petting Decay & Contented Linger --
+    if (app.petHoldTimer > 0) {
+      app.petHoldTimer = Math.max(0, app.petHoldTimer - dt);
+      S.pet.set(1.0);
+    } else {
+      S.pet.set(0.0);
+      if (app.petWasActive && S.pet.x < 0.18) {
+        app.petWasActive = false;
+        triggerQuickBlink(false);
+        if (app.state === 'idle' && app.laughTimer <= 0 && app.happyTimer <= 0) {
+          setEyePreset('normal');
+        }
+      }
+      // Decay rub counters when not actively petting
+      app.petRubDist = Math.max(0, app.petRubDist - 90 * dt);
+      if (app.petRubDist <= 1) app.petReversals = 0;
+    }
+
+    // -- Happy & Curious & Wake-Shake Timers --
+    if (app.happyTimer > 0) {
+      app.happyTimer -= dt;
+      if (app.happyTimer <= 0 && app.state === 'idle' && app.laughTimer <= 0 && app.petHoldTimer <= 0) {
+        setEyePreset('normal');
+      }
+    }
+    if (app.curiousTiltTimer > 0) {
+      app.curiousTiltTimer = Math.max(0, app.curiousTiltTimer - dt);
+    }
+    let wakeShakeRot = 0;
+    if (app.wakeShakeTimer > 0) {
+      app.wakeShakeTimer = Math.max(0, app.wakeShakeTimer - dt);
+      wakeShakeRot = Math.sin(app.wakeShakeTimer * 28) * 10 * (app.wakeShakeTimer / 0.42);
+    }
+
+    // -- Bored (10s) -> Drowsy (18s) -> Asleep (25s) Idle Progression --
+    let idleDroop = 1.0;
+    let drowsyLevel = 0;
+    const trueIdle = app.state === 'idle' && !app.inputFocused && app.laughTimer <= 0 && app.petHoldTimer <= 0;
+    if (trueIdle) {
+      const idleAge = t - app.lastActivityTime;
+      if (idleAge >= 25.0) {
+        setState('sleep');
+      } else if (idleAge >= 18.0) {
+        // Drowsy: heavy eyelids + periodic gentle head-nod dip & catch
+        drowsyLevel = clamp((idleAge - 18.0) / 7.0, 0, 1);
+        idleDroop = 0.44 - 0.14 * drowsyLevel;
+        app.drowsyNodTimer -= dt;
+        if (app.drowsyNodTimer <= 0) {
+          app.drowsyNodTimer = 2.4 + Math.random() * 1.4;
+          S.offY.kick(1.2);
+          S.bodyRot.kick((Math.random() < 0.5 ? -1 : 1) * 14);
+        }
+      } else if (idleAge >= 10.0) {
+        // Bored: subtle eyelid droop + occasional soft exhale sigh
+        const boredF = clamp((idleAge - 10.0) / 4.0, 0, 1);
+        idleDroop = 1.0 - 0.18 * boredF;
+        app.boredSighTimer -= dt;
+        if (app.boredSighTimer <= 0) {
+          app.boredSighTimer = 4.2 + Math.random() * 2.5;
+          S.sx.kick(0.9);
+          S.sy.kick(-0.9);
+        }
+      }
+    }
+
+    // -- Work state sequencer --
+    if (app.state === 'work') {
+      app.workTimer += dt;
+      app.orbitTime += dt;
+      if (app.workTimer >= 1.85) {
+        app.workTimer = 0;
+        app.workIdx = (app.workIdx + 1) % WORK_CYCLE.length;
+        const nextId = WORK_CYCLE[app.workIdx];
+        morphToData(SHAPES[nextId], nextId, true);
+        if (app.workIdx % 2 === 1) {
+          triggerSpin(1, 0.92, (Math.random() - 0.5) * 28);
+        } else {
+          S.bodyRot.kick((Math.random() < 0.5 ? -1 : 1) * 55);
+        }
+      }
+    } else if (S.orbits.x > 0.005) {
+      app.orbitTime += dt;
+    }
+
+    // -- Gaze Priority: Sleep > Response Aha > Caret Reading > Mouse > Idle --
+    const canLook = app.state !== 'wait' && app.state !== 'alert' && app.state !== 'sleep';
+    const pointerFresh = app.pointerActive && (t - app.lastPointerTime < 3.6);
+    let hoverClose = false;
+    let closeEyeL = false;
+    let closeEyeR = false;
+
+    if (app.state === 'sleep') {
+      S.lookX.set(0.0);
+      S.lookY.set(0.28);
+    } else if (app.state === 'response' && app.responsePhase === 2) {
+      S.lookX.set(0.0);
+      S.lookY.set(-0.20);
+    } else if (canLook && !(app.manualLookHold > t)) {
+      if (app.inputFocused && app.caretActive) {
+        const idleSinceType = t - app.lastInputTime;
+        const hasText = promptInputEl.value.trim().length > 0;
+        if (hasText && idleSinceType > 1.8) {
+          app.expectantTimer += dt;
+          const cycle = app.expectantTimer % 3.55;
+          app.expectantPhase = cycle < 1.15 ? 1 : 0;
+        } else {
+          app.expectantPhase = 0;
+          app.expectantTimer = 0;
+        }
+
+        if (app.expectantPhase === 1) {
+          S.lookX.set(0.0);
+          S.lookY.set(-0.14);
+        } else {
+          S.lookX.set(app.caretLookX);
+          S.lookY.set(app.caretLookY);
+        }
+        hoverClose = true;
+      } else if (pointerFresh) {
+        const dx = app.pointerX - app.rectCX;
+        const dy = app.pointerY - app.rectCY;
+        const dist = hypot(dx, dy);
+        const normR = app.rectR * 1.15;
+        const mag = Math.min(1, dist / normR);
+        const ang = Math.atan2(dy, dx);
+        S.lookX.set(Math.cos(ang) * mag);
+        S.lookY.set(Math.sin(ang) * mag);
+
+        hoverClose = dist < app.rectR * 1.35 && dist > app.rectR * 0.28;
+
+        // Protective wink only when NOT actively petting or laughing
+        if (S.pet.x < 0.25 && app.laughTimer <= 0) {
+          const svgX = (dx / app.rectR) * 1.60;
+          const svgY = (dy / app.rectR) * 1.60;
+          const exL = S.bodyX.x + S.lookX.x * 0.30 - S.eyeGap.x * 0.5;
+          const exR = S.bodyX.x + S.lookX.x * 0.30 + S.eyeGap.x * 0.5;
+          const eyC = S.bodyY.x + S.lookY.x * 0.28;
+          if (hypot(svgX - exL, svgY - eyC) < 0.22) closeEyeL = true;
+          else if (hypot(svgX - exR, svgY - eyC) < 0.22) closeEyeR = true;
+        }
+      } else {
+        app.nextGlance -= dt;
+        if (app.nextGlance <= 0) {
+          const idleAge = t - app.lastActivityTime;
+          app.nextGlance = idleAge > 10 ? (3.8 + Math.random() * 2.5) : (2.0 + Math.random() * 2.8);
+          if (idleAge > 16 || Math.random() < 0.34) {
+            app.glanceX = (Math.random() - 0.5) * 0.20;
+            app.glanceY = idleAge > 16 ? 0.18 : (Math.random() - 0.5) * 0.18;
+          } else {
+            app.glanceX = (Math.random() - 0.5) * 1.5;
+            app.glanceY = (Math.random() - 0.5) * 1.2;
+          }
+        }
+        S.lookX.set(app.glanceX);
+        S.lookY.set(app.glanceY);
+      }
+    }
+
+    // Eye-saccade velocity-coupled natural blink (large gaze jumps trigger occasional blink)
+    if (canLook && app.laughTimer <= 0 && S.pet.x < 0.2) {
+      const jump = hypot(S.lookX.t - app.prevLookTargetX, S.lookY.t - app.prevLookTargetY);
+      if (jump > 0.78 && (t - app.lastSaccadeBlink > 1.2) && Math.random() < 0.45) {
+        app.lastSaccadeBlink = t;
+        triggerQuickBlink(false);
+      }
+    }
+    app.prevLookTargetX = S.lookX.t;
+    app.prevLookTargetY = S.lookY.t;
+
+    // Subtle inertial lag (~80ms): eyes flick first, head/body follows smoothly behind
+    const lagAlpha = 1 - Math.exp(-dt / 0.08);
+    app.lagLookX += (S.lookX.t - app.lagLookX) * lagAlpha;
+    app.lagLookY += (S.lookY.t - app.lagLookY) * lagAlpha;
+
+    const curiousTarget = (app.state === 'idle' && S.pet.x < 0.2 && app.laughTimer <= 0 && (hoverClose || app.curiousTiltTimer > 0)) ? 1 : 0;
+    S.curious.set(curiousTarget);
+
+    // Free, human-like whole-body drift & symmetric lean (with petting attraction & cozy sleep settle)
+    const petAmt = clamp(S.pet.x, 0, 1);
+    const sleepAmt = clamp(S.sleep.x, 0, 1);
+    if (app.state === 'sleep') {
+      const sleepBreath = Math.sin(t * 0.36 * TAU);
+      S.bodyX.set(0);
+      S.bodyY.set(0.085 - sleepBreath * 0.022);
+      S.bodyRot.set(-3.8 + sleepBreath * 1.4);
+    } else if (app.state === 'idle' || app.state === 'notify' || app.state === 'response') {
+      const floatX = Math.sin(t * 1.15) * 0.025;
+      const floatY = Math.cos(t * 1.45) * 0.028;
+      const extraTilt = app.curiousTiltTimer > 0 ? app.curiousTiltDir * 7.5 : 0;
+      // When petted, gently lean magnetically into the cursor stroke
+      const petAttract = 1 + 0.35 * petAmt;
+      const petLean = petAmt * app.lagLookX * 4.5;
+      S.bodyX.set(app.lagLookX * 0.22 * petAttract + floatX);
+      S.bodyY.set(app.lagLookY * 0.16 * petAttract + floatY + drowsyLevel * 0.045);
+      S.bodyRot.set(app.lagLookX * 6.5 + petLean + Math.sin(t * 0.9) * 1.2 + extraTilt + laughRot + wakeShakeRot);
+    } else {
+      S.bodyX.set(0);
+      S.bodyY.set(0);
+    }
+
+    // -- Asymmetric natural human blinking (15ms eye lead) --
+    if (canLook && app.laughTimer <= 0 && petAmt < 0.3) {
+      app.nextBlink -= dt;
+      if (app.nextBlink <= 0) {
+        app.blinkTimerL = 0.115;
+        app.blinkDelayR = 0.015;
+        app.doubleBlinkPending = Math.random() < 0.18;
+        app.nextBlink = app.doubleBlinkPending ? 0.26 : 2.6 + Math.random() * 3.2;
+      }
+    }
+    if (app.blinkDelayR > 0) {
+      app.blinkDelayR -= dt;
+      if (app.blinkDelayR <= 0) app.blinkTimerR = 0.115;
+    }
+    if (app.blinkTimerL > 0) app.blinkTimerL = Math.max(0, app.blinkTimerL - dt);
+    if (app.blinkTimerR > 0) app.blinkTimerR = Math.max(0, app.blinkTimerR - dt);
+    if (app.winkTimer > 0) app.winkTimer = Math.max(0, app.winkTimer - dt);
+
+    const winkL = app.winkTimer > 0 && app.winkSide === 'L';
+    const winkR = app.winkTimer > 0 && app.winkSide === 'R';
+    const baseOpen = app.laughTimer > 0
+      ? laughOpenMod
+      : (petAmt > 0.05 ? (1 - 0.74 * petAmt) : idleDroop);
+
+    S.openL.set((app.blinkTimerL > 0 || winkL || closeEyeL) ? 0.04 : baseOpen);
+    S.openR.set((app.blinkTimerR > 0 || winkR || closeEyeR) ? 0.04 : baseOpen);
+
+    // -- Fixed-timestep physics sub-stepping (120Hz) --
+    const subSteps = Math.max(1, Math.ceil(dt * 120));
+    const h = dt / subSteps;
+    const morphK = 240, morphD = 26;
+
+    for (let st = 0; st < subSteps; st++) {
+      for (const k in S) S[k].step(h);
+      for (let i = 0; i < N * 2; i++) {
+        const a = -morphK * (curPts[i] - tgtPts[i]) - morphD * velPts[i];
+        velPts[i] += a * h;
+        curPts[i] += velPts[i] * h;
+      }
+    }
+
+    // -- Body transform (breathing, purr-breathing, cozy sleep pillowy squash) --
+    let breathe = 1.0;
+    if (app.state === 'sleep') {
+      app.sleepTime += dt;
+      breathe = 1.0 + Math.sin(app.sleepTime * 2.2) * 0.022; // ~0.35 Hz deep slow sleep breath
+    } else if (app.state !== 'wait') {
+      const purr = petAmt * Math.sin(t * 7.5 * TAU * 0.16) * 0.010;
+      breathe = 1.0 + Math.sin(t * (2.1 - drowsyLevel * 0.7)) * (0.010 + drowsyLevel * 0.008) + purr;
+    }
+
+    let sc = Math.max(0.05, S.scale.x + laughScaleAdd) * breathe;
+    if (app.state === 'wait') {
+      app.typingTime += dt;
+      sc *= 1 + 0.18 * Math.sin(app.typingTime * 6.8 - 1.4);
+    }
+
+    const sleepBreathWave = Math.sin(t * 0.36 * TAU);
+    const cozySX = (1 + (0.048 + 0.024 * sleepBreathWave) * sleepAmt + 0.052 * petAmt) * laughSquashX;
+    const cozySY = (1 - (0.058 - 0.028 * sleepBreathWave) * sleepAmt - 0.058 * petAmt) * laughSquashY;
+
+    const tx = clamp(S.bodyX.x + laughOffsetX, -0.34, 0.34);
+    const ty = clamp(S.bodyY.x + S.offY.x * 0.05 + laughOffsetY, -0.24, 0.24) + (1 - S.sy.x) * 0.28 * sc;
+    const tb = getTumble();
+    let rollStr = '';
+    if (tb) {
+      const sn = Math.sin(tb.phi);
+      const ad = tb.a / DEG;
+      sc *= 1 + 0.05 * Math.sin(Math.PI * tb.p);
+      rollStr =
+        ' rotate(' + (tb.dir * 12 * sn).toFixed(2) + ')' +
+        ' rotate(' + ad.toFixed(2) + ')' +
+        ' scale(1 ' + (1 - 0.14 * Math.abs(sn)).toFixed(4) + ')' +
+        ' rotate(' + (-ad).toFixed(2) + ')';
+    }
+
+    const sx = clamp(sc * S.sx.x * cozySX, 0.04, 1.15);
+    const sy = clamp(sc * S.sy.x * cozySY, 0.04, 1.15);
+    const contourD = buildContourPath(curPts);
+    bodyPathEl.setAttribute('d', contourD);
+    bodyClipPathEl.setAttribute('d', contourD);
+    bodyGroupEl.setAttribute(
+      'transform',
+      'translate(' + tx.toFixed(4) + ' ' + ty.toFixed(4) + ') rotate(' + S.bodyRot.x.toFixed(2) + ')' + rollStr +
+      ' scale(' + sx.toFixed(4) + ' ' + sy.toFixed(4) + ')'
+    );
+
+    // -- Render Parametric 3D Eyes with 100% Left-Right Symmetry --
+    const eyeOp = clamp(S.eyeOp.x, 0, 1);
+    eyesGroupEl.setAttribute('opacity', eyeOp.toFixed(3));
+
+    if (eyeOp > 0.01) {
+      const es = S.eyeSc.x * (1 + 0.05 * S.curious.x);
+      const lx = clamp(S.lookX.x, -1, 1);
+      const ly = clamp(S.lookY.x, -1, 1);
+
+      const baseW = S.eyeW.x * es;
+      const baseH = S.eyeH.x * es;
+      const gap = S.eyeGap.x * es * Math.cos(lx * 0.42);
+
+      const eyeHalfSpanX = gap * 0.5 + baseW * 0.52;
+      const eyeHalfSpanY = baseH * 0.52;
+      const safeR = Math.max(0.45, S.safeR.x - 0.09);
+      const maxTravelX = Math.max(0.06, safeR - eyeHalfSpanX);
+      const maxTravelY = Math.max(0.08, safeR - eyeHalfSpanY);
+
+      const cx = lx * Math.min(0.30 * es, maxTravelX);
+      const cy = S.eyeAY.x + ly * Math.min(0.28 * es, maxTravelY);
+
+      const renderOneEye = (node, side, openVal) => {
+        let ex = cx + side * gap * 0.5;
+        let ey = cy;
+
+        const sphereR = Math.max(0.85, S.safeR.x * 1.15);
+        const normX = clamp(ex / sphereR, -0.82, 0.82);
+        const cosTheta = Math.sqrt(Math.max(0.28, 1 - normX * normX));
+        const farFactor = Math.max(0, side * lx);
+        const perspScale = 1 - 0.09 * farFactor;
+
+        const w = baseW * (0.42 + 0.58 * cosTheta) * perspScale;
+        const h = baseH * perspScale;
+
+        let pre = '';
+        let vis = 1;
+        if (tb) {
+          const ca = Math.cos(tb.a), sa = Math.sin(tb.a);
+          const cp = Math.cos(tb.phi), sp = Math.sin(tb.phi);
+          const r2 = Math.min(0.92, ex * ex + ey * ey);
+          const z = Math.sqrt(Math.max(0.04, 1 - r2));
+          const u = ex * ca + ey * sa;
+          const v = -ex * sa + ey * ca;
+          const v2 = v * cp + z * sp;
+          const z2 = -v * sp + z * cp;
+          const nl = hypot(v, z) || 1;
+          const nz0 = z / nl;
+          const nz = z2 / nl;
+          const face = clamp(nz / Math.max(nz0, 0.2), 0.05, 1.25);
+          const swell = 1 + 0.35 * clamp(Math.sin(tb.phi * tb.dir) * 1.4, 0, 1) * clamp(nz * 2, 0, 1);
+          vis = clamp(nz * 5.0, 0, 1);
+          ex = u * ca - v2 * sa;
+          ey = u * sa + v2 * ca;
+          pre =
+            'rotate(' + (tb.a / DEG).toFixed(2) + ') ' +
+            'scale(' + swell.toFixed(3) + ' ' + (swell * face).toFixed(3) + ') ' +
+            'rotate(' + (-tb.a / DEG).toFixed(2) + ') ';
+        }
+
+        const tilt = S.eyeRot.x;
+        node.setAttribute('opacity', vis.toFixed(3));
+        node.setAttribute('d', buildEyePath(w, h, ly, openVal, S.happy.x, sleepAmt));
+        node.setAttribute(
+          'transform',
+          'translate(' + ex.toFixed(4) + ' ' + ey.toFixed(4) + ') ' + pre + 'rotate(' + tilt.toFixed(2) + ')'
+        );
+      };
+
+      renderOneEye(eyeLeftEl, -1, S.openL.x);
+      renderOneEye(eyeRightEl, 1, S.openR.x);
+    }
+
+    // -- Render Typing Dots (Wait state) --
+    const typ = clamp(S.typing.x, 0, 1.1);
+    if (typ > 0.005) {
+      const waveL = 0.5 + 0.5 * Math.sin(app.typingTime * 6.8);
+      const waveR = 0.5 + 0.5 * Math.sin(app.typingTime * 6.8 - 2.8);
+      const spread = 0.58 * Math.min(1, typ);
+
+      typingDotLeftEl.setAttribute('cx', (-spread).toFixed(4));
+      typingDotLeftEl.setAttribute('cy', (-waveL * 0.05).toFixed(4));
+      typingDotLeftEl.setAttribute('r', (0.185 * Math.min(1, typ) * (0.86 + 0.22 * waveL)).toFixed(4));
+      typingDotLeftEl.setAttribute('opacity', (0.45 + 0.55 * waveL).toFixed(3));
+
+      typingDotRightEl.setAttribute('cx', spread.toFixed(4));
+      typingDotRightEl.setAttribute('cy', (-waveR * 0.05).toFixed(4));
+      typingDotRightEl.setAttribute('r', (0.185 * Math.min(1, typ) * (0.86 + 0.22 * waveR)).toFixed(4));
+      typingDotRightEl.setAttribute('opacity', (0.45 + 0.55 * waveR).toFixed(3));
+    } else {
+      typingDotLeftEl.setAttribute('r', '0');
+      typingDotRightEl.setAttribute('r', '0');
+    }
+
+    // -- Render Alert Dot (!) --
+    const ad = Math.max(0, S.alertD.x);
+    alertDotEl.setAttribute('cx', (-0.02 + tx * 0.4).toFixed(4));
+    alertDotEl.setAttribute('r', (0.195 * ad).toFixed(4));
+    alertDotEl.setAttribute('cy', (0.64 + 0.08 * ad + ty * 0.5).toFixed(4));
+
+    // -- Render Notify Badge --
+    const nb = Math.max(0, S.notify.x);
+    const nbR = 0.20 * nb;
+    const nbRingR = nbR > 0.005 ? nbR + 0.065 : 0;
+    const nbPos = 0.68 * Math.min(1.06, sc);
+    notifyRingEl.setAttribute('cx', (nbPos + tx).toFixed(4));
+    notifyRingEl.setAttribute('cy', (-nbPos + ty).toFixed(4));
+    notifyRingEl.setAttribute('r', nbRingR.toFixed(4));
+    notifyDotEl.setAttribute('cx', (nbPos + tx).toFixed(4));
+    notifyDotEl.setAttribute('cy', (-nbPos + ty).toFixed(4));
+    notifyDotEl.setAttribute('r', nbR.toFixed(4));
+
+    // -- Render Minimalist Floating Sleep "z" Glyphs (Strictly inside ±1.40) --
+    if (sleepAmt > 0.02) {
+      sleepZsCleared = false;
+      sleepZsGroupEl.setAttribute('opacity', sleepAmt.toFixed(3));
+      const cycleDur = 3.2;
+      for (let i = 0; i < 3; i++) {
+        const phase = ((app.sleepTime / cycleDur) + i / 3) % 1;
+        const zx = 0.56 + phase * 0.56 + Math.sin(phase * TAU) * 0.05;
+        const zy = -0.50 - phase * 0.72;
+        const zOp = Math.sin(phase * Math.PI);
+        const zSize = 0.16 + phase * 0.12;
+        const node = sleepZNodes[i];
+        node.setAttribute('x', zx.toFixed(3));
+        node.setAttribute('y', zy.toFixed(3));
+        node.setAttribute('font-size', zSize.toFixed(3));
+        node.setAttribute('opacity', (zOp * sleepAmt).toFixed(3));
+      }
+    } else if (!sleepZsCleared) {
+      sleepZsCleared = true;
+      sleepZsGroupEl.setAttribute('opacity', '0');
+      for (let i = 0; i < 3; i++) sleepZNodes[i].setAttribute('opacity', '0');
+    }
+
+    // -- Render 3D Orbit Ribbons (Work state, split back/front SVG layers) --
+    const orb = clamp(S.orbits.x, 0, 1);
+    if (orb > 0.005) {
+      orbitsCleared = false;
+      backOrbitsEl.setAttribute('opacity', orb.toFixed(3));
+      frontOrbitsEl.setAttribute('opacity', orb.toFixed(3));
+
+      for (let oi = 0; oi < ORBIT_DEFS.length; oi++) {
+        const def = ORBIT_DEFS[oi];
+        const node = orbitNodes[oi];
+        const baseAng = def.phase + app.orbitTime * def.speed;
+        const arc = def.arc * orb;
+        const cx = Math.cos(def.tiltX), sxT = Math.sin(def.tiltX);
+        const cz = Math.cos(def.tiltZ), szT = Math.sin(def.tiltZ);
+        const pa = def.prec * app.orbitTime;
+        const cpa = Math.cos(pa), spa = Math.sin(pa);
+
+        let backD = '';
+        let frontD = '';
+        let prevFront = -1;
+
+        for (let s = 0; s <= ORBIT_SEGMENTS; s++) {
+          const a = baseAng - arc + (arc * s) / ORBIT_SEGMENTS;
+          const px = Math.cos(a) * def.R;
+          const pz = Math.sin(a) * def.R;
+          const y1 = -pz * sxT;
+          const z1 = pz * cx;
+          const x2 = px * cz - y1 * szT;
+          const y2 = px * szT + y1 * cz;
+          const x3 = x2 * cpa + z1 * spa;
+          const z3 = -x2 * spa + z1 * cpa;
+
+          const isFront = z3 >= 0 ? 1 : 0;
+          const cmd = (prevFront === isFront ? 'L' : 'M') + (x3 + tx * 0.35).toFixed(3) + ' ' + (y2 + ty * 0.4).toFixed(3);
+          if (isFront) frontD += cmd;
+          else backD += cmd;
+          prevFront = isFront;
+        }
+
+        const sw = (def.w * orb).toFixed(3);
+        node.back.setAttribute('d', backD);
+        node.front.setAttribute('d', frontD);
+        node.back.setAttribute('stroke-width', sw);
+        node.front.setAttribute('stroke-width', sw);
+      }
+    } else if (!orbitsCleared) {
+      orbitsCleared = true;
+      backOrbitsEl.setAttribute('opacity', '0');
+      frontOrbitsEl.setAttribute('opacity', '0');
+      for (let oi = 0; oi < orbitNodes.length; oi++) {
+        orbitNodes[oi].back.setAttribute('d', '');
+        orbitNodes[oi].front.setAttribute('d', '');
+      }
+    }
+
+    if (!document.hidden) {
+      app.rafId = requestAnimationFrame(step);
+    }
+  }
+
+  // Pause 100% cleanly when tab is backgrounded (0% CPU, zero dt jump on return)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (app.rafId) {
+        cancelAnimationFrame(app.rafId);
+        app.rafId = 0;
+      }
+    } else {
+      lastTs = performance.now();
+      if (!app.rafId) app.rafId = requestAnimationFrame(step);
+    }
+  });
+
+  // Initialize
+  applyColors();
+  app.rafId = requestAnimationFrame(step);
+
+  // Verification API
+  window.__grokBot = {
+    setState,
+    setShape: (id) => selectShape(id, true),
+    triggerAction,
+    setColorById: (id) => {
+      const c = PALETTE.find((x) => x.id === id);
+      if (c) setColor(c);
+    },
+    lookAt: (lx, ly, holdSec = 5) => {
+      app.manualLookHold = app.time + holdSec;
+      S.lookX.set(clamp(lx, -1, 1));
+      S.lookY.set(clamp(ly, -1, 1));
+    },
+    snapLook: (lx, ly, holdSec = 5) => {
+      app.manualLookHold = app.time + holdSec;
+      S.lookX.snap(clamp(lx, -1, 1));
+      S.lookY.snap(clamp(ly, -1, 1));
+    },
+    getMeta: () => ({
+      state: app.state,
+      shape: app.activeShape,
+      color: app.color.id,
+      theme: app.theme,
+      lookX: +S.lookX.x.toFixed(3),
+      lookY: +S.lookY.x.toFixed(3),
+      laughing: app.laughTimer > 0,
+      petting: S.pet.x > 0.35,
+      sleeping: S.sleep.x > 0.5,
+      responsePhase: app.responsePhase,
+      reply: replyPillEl.textContent,
+      replyVisible: replyPillEl.classList.contains('visible'),
+    }),
+  };
+})();
+</script>
+</body>
+</html>
